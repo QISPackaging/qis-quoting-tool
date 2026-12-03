@@ -861,7 +861,7 @@ input[type="range"]{accent-color:var(--accent)}
       </label>
       <label class="toggle-outer" for="landed-demurrage" style="justify-content:flex-start;gap:12px;align-items:center">
         <input type="checkbox" id="landed-demurrage" style="width:auto">
-        <span>Demurrage/Terminal ($125)</span>
+        <span>Demurrage/Terminal ($185)</span>
       </label>
       <div class="field">
         <label for="landed-sideloader-fee">Sideloader fee (AUD)</label>
@@ -955,38 +955,43 @@ input[type="range"]{accent-color:var(--accent)}
 const GP_RED=30;    // below this: needs approval
 const GP_AMBER=65;  // below this: below target; at or above: on target
 
-// Rate card info: update RATE_CARD_INFO alongside the tables on every new card.
-const RATE_CARD_INFO={label:'15–31 Oct 2026',validFrom:'2026-10-15',validTo:'2026-10-31',source:'Cyclone Global Logistics'};
+// Rate card info per mode: update alongside the tables on every new card.
+// FCL moved to the Transways card (Dec 2026); LCL still runs on the Cyclone Oct card.
+const RATE_CARD_INFO={
+  'FCL':{label:'1–14 Dec 2026',validFrom:'2026-12-01',validTo:'2026-12-14',source:'Transways Logistics'},
+  'LCL':{label:'15–31 Oct 2026',validFrom:'2026-10-15',validTo:'2026-10-31',source:'Cyclone Global Logistics'}
+};
 const DEFAULT_FX_INFO={rate:0.6814,lastUpdated:'2026-10-15'};
-// Rate card: 15th – 31st Oct 2026 (Cyclone Global Logistics). COSCO is not offered
-// this card; China lanes use the named OOCL rate per QIS ruling (cheaper Tier 2 /
-// ONE alternatives exist at 2450-2550 / 4900-5100).
+// FCL rate card: 1st – 14th Dec 2026 (Transways Logistics, Rick Ibrahim). FOB
+// loading port; BAF & PSS inclusive in the ocean rate; 40GP and 40HC same rate.
+// Carrier named only on the Colombo lane (MSC via Singapore); all other lanes
+// TBC at booking. Wharf fees increase from 1 Jan 2027 — expect a new card then.
 const LANDED_RATE_TABLE = {
   '20ft FCL': {
-    'Colombo': { rate: 2650, carrier: 'OOCL' },
-    'Haiphong': { rate: 2450, carrier: 'OOCL' },
-    'Ho Chi Minh': { rate: 2450, carrier: 'OOCL' },
-    'Karachi': { rate: 2600, carrier: 'OOCL' },
-    'Qingdao': { rate: 2725, carrier: 'OOCL' },
-    'Semarang': { rate: 2550, carrier: 'ONE' },
-    'Shanghai': { rate: 2725, carrier: 'OOCL' },
-    'Shekou': { rate: 2725, carrier: 'OOCL' },
-    'Xiamen': { rate: 2725, carrier: 'OOCL' },
-    'Yantian': { rate: 2775, carrier: 'OOCL' },
-    'Ningbo': { rate: 2725, carrier: 'OOCL' },
+    'Colombo': { rate: 3300, carrier: 'MSC' },
+    'Haiphong': { rate: 2300, carrier: 'TBC' },
+    'Ho Chi Minh': { rate: 2300, carrier: 'TBC' },
+    'Karachi': { rate: 3311, carrier: 'TBC' },
+    'Qingdao': { rate: 1800, carrier: 'TBC' },
+    'Semarang': { rate: 2300, carrier: 'TBC' },
+    'Shanghai': { rate: 1800, carrier: 'TBC' },
+    'Shekou': { rate: 1800, carrier: 'TBC' },
+    'Xiamen': { rate: 1800, carrier: 'TBC' },
+    'Yantian': { rate: 1800, carrier: 'TBC' },
+    'Ningbo': { rate: 1800, carrier: 'TBC' },
   },
   '40ft FCL': {
-    'Colombo': { rate: 5300, carrier: 'OOCL' },
-    'Haiphong': { rate: 4900, carrier: 'OOCL' },
-    'Ho Chi Minh': { rate: 4900, carrier: 'OOCL' },
-    'Karachi': { rate: 5200, carrier: 'OOCL' },
-    'Qingdao': { rate: 5450, carrier: 'OOCL' },
-    'Semarang': { rate: 5100, carrier: 'ONE' },
-    'Shanghai': { rate: 5450, carrier: 'OOCL' },
-    'Shekou': { rate: 5450, carrier: 'OOCL' },
-    'Xiamen': { rate: 5450, carrier: 'OOCL' },
-    'Yantian': { rate: 5550, carrier: 'OOCL' },
-    'Ningbo': { rate: 5450, carrier: 'OOCL' },
+    'Colombo': { rate: 6050, carrier: 'MSC' },
+    'Haiphong': { rate: 4550, carrier: 'TBC' },
+    'Ho Chi Minh': { rate: 4550, carrier: 'TBC' },
+    'Karachi': { rate: 6061, carrier: 'TBC' },
+    'Qingdao': { rate: 3550, carrier: 'TBC' },
+    'Semarang': { rate: 4550, carrier: 'TBC' },
+    'Shanghai': { rate: 3550, carrier: 'TBC' },
+    'Shekou': { rate: 3550, carrier: 'TBC' },
+    'Xiamen': { rate: 3550, carrier: 'TBC' },
+    'Yantian': { rate: 3550, carrier: 'TBC' },
+    'Ningbo': { rate: 3550, carrier: 'TBC' },
   }
 };
 
@@ -1012,30 +1017,21 @@ const LANDED_LCL_RATE_TABLE = {
 // LCL domestic fuel levy — applied to Delivery and Temporary Terminal lines.
 const LCL_FUEL_LEVY = 0.40;
 
+// Transways Dec 2026 Brisbane destination charges — flat schedule, no longer
+// carrier-dependent. Fuel levy is "as per outlay", currently 38.5% of cartage.
 const FCL_DESTINATION_CHARGES = {
-  OOCL: { portService: { '20ft FCL': 680, '40ft FCL': 925 }, docFee: 160 },
-  MSC: { portService: { '20ft FCL': 680, '40ft FCL': 925 }, docFee: 160 },
-  COSCO: { portService: { '20ft FCL': 680, '40ft FCL': 925 }, docFee: 160 },
-  ZIM: { portService: { '20ft FCL': 680, '40ft FCL': 925 }, docFee: 160 },
-  EMC: { portService: { '20ft FCL': 745, '40ft FCL': 1025 }, docFee: 165 },
-  PIL: { portService: { '20ft FCL': 745, '40ft FCL': 1025 }, docFee: 165 },
-  TSL: { portService: { '20ft FCL': 745, '40ft FCL': 1025 }, docFee: 165 },
-  HMM: { portService: { '20ft FCL': 680, '40ft FCL': 925 }, docFee: 160 },
-  YML: { portService: { '20ft FCL': 680, '40ft FCL': 925 }, docFee: 160 },
-  // Conservative assumption pending forwarder confirmation of ONE's carrier group:
-  ONE: { portService: { '20ft FCL': 745, '40ft FCL': 1025 }, docFee: 165 },
-};
-
-const FCL_COMMON_CHARGES = {
-  deliveryOrder: 50,
-  cargoReporting: 85,
-  edi: 30,
-  customsClearance: 80,
-  quarantineRegistration: 45,
-  cartage: { '20ft FCL': 385, '40ft FCL': 435 },
-  timeSlot: 320,
-  portInfrastructure: 285,
-  tolls: 25,
+  portService: { '20ft FCL': 750, '40ft FCL': 1050 },
+  docFee: 175,                                        // Shipping line doc fee, per B/L
+  equipmentMaintenance: { '20ft FCL': 32, '40ft FCL': 45 },
+  carrierSecurity: 54,
+  customsClearance: 95,
+  deliveryOrder: 55,                                  // per B/L
+  aqis: 45,                                           // per customs entry
+  cartage: { '20ft FCL': 490, '40ft FCL': 500 },      // sideloader to Archerfield 4108
+  domesticFuelLevy: 0.385,                            // of cartage, prevailing rate
+  timeSlot: 375,                                      // time slot, dehire, COR
+  portInfrastructure: 325,
+  tolls: 95,                                          // per sideloader, return
 };
 
 const LCL_DESTINATION_CHARGES = {
@@ -1126,23 +1122,22 @@ function getFreightBreakdownItems(mode,port,exchangeRate,totalCbm){
   } else {
     const rateData=getLandedRateForModePort(mode,port);
     if(!rateData) return items;
-    const carrierCharges=FCL_DESTINATION_CHARGES[rateData.carrier]||FCL_DESTINATION_CHARGES.OOCL;
-    const cartage=FCL_COMMON_CHARGES.cartage[mode]||0;
+    const C=FCL_DESTINATION_CHARGES;
+    const cartage=C.cartage[mode]||0;
     items.push(
       {key:'oceanFreight',label:'Ocean freight (USD '+rateData.rate+' ÷ '+exchangeRate+')',value:round2(rateData.rate/(exchangeRate||1))},
-      {key:'portService',label:'Port service charge',value:carrierCharges.portService[mode]},
-      {key:'docFee',label:'Documentation fee',value:carrierCharges.docFee},
-      ...(port==='Colombo'?[{key:'surrenderFee',label:'Surrender fee',value:25}]:[]),
-      {key:'deliveryOrder',label:'Delivery order fee',value:FCL_COMMON_CHARGES.deliveryOrder},
-      {key:'cargoReporting',label:'Cargo reporting',value:FCL_COMMON_CHARGES.cargoReporting},
-      {key:'edi',label:'EDI fee',value:FCL_COMMON_CHARGES.edi},
-      {key:'customsClearance',label:'Customs clearance',value:FCL_COMMON_CHARGES.customsClearance},
-      {key:'quarantineRegistration',label:'Quarantine registration',value:FCL_COMMON_CHARGES.quarantineRegistration},
-      {key:'cartage',label:'Cartage',value:cartage},
-      {key:'domesticFuel',label:'Domestic fuel surcharge (40%)',value:round2(cartage*0.40)},
-      {key:'timeSlot',label:'Time slot booking',value:FCL_COMMON_CHARGES.timeSlot},
-      {key:'portInfrastructure',label:'Port infrastructure',value:FCL_COMMON_CHARGES.portInfrastructure},
-      {key:'tolls',label:'Tolls',value:FCL_COMMON_CHARGES.tolls}
+      {key:'portService',label:'Port Service Charge',value:C.portService[mode]},
+      {key:'docFee',label:'Shipping Line Doc Fee',value:C.docFee},
+      {key:'equipmentMaintenance',label:'Carrier Equipment Maintenance',value:C.equipmentMaintenance[mode]},
+      {key:'carrierSecurity',label:'Carrier Security',value:C.carrierSecurity},
+      {key:'customsClearance',label:'Customs Clearance',value:C.customsClearance},
+      {key:'deliveryOrder',label:'Delivery Order',value:C.deliveryOrder},
+      {key:'aqis',label:'AQIS Fee',value:C.aqis},
+      {key:'cartage',label:'Cartage — Archerfield (sideloader)',value:cartage},
+      {key:'domesticFuel',label:'Domestic Fuel Levy ('+(C.domesticFuelLevy*100)+'% of Cartage)',value:round2(cartage*C.domesticFuelLevy)},
+      {key:'timeSlot',label:'Time Slot Fee, Dehire, COR',value:C.timeSlot},
+      {key:'portInfrastructure',label:'Port Infrastructure Levy',value:C.portInfrastructure},
+      {key:'tolls',label:'Tolls (return)',value:C.tolls}
     );
   }
   return items.map(item=>({...item,value:_breakdownOverrides[item.key]!=null?_breakdownOverrides[item.key]:item.value}));
@@ -1153,8 +1148,10 @@ function brisbaneToday(){
   return new Date(Date.now()+10*3600*1000).toISOString().slice(0,10); // Brisbane is UTC+10, no DST
 }
 function renderRateCardStatus(){
-  const expired=brisbaneToday()>RATE_CARD_INFO.validTo;
-  const text='Rates: '+RATE_CARD_INFO.label+' ('+RATE_CARD_INFO.source.split(' ')[0]+')'+(expired?' — EXPIRED, check for new card':'');
+  const mode=document.getElementById('landed-ship-mode').value;
+  const info=RATE_CARD_INFO[mode==='LCL'?'LCL':'FCL'];
+  const expired=brisbaneToday()>info.validTo;
+  const text='Rates: '+info.label+' ('+info.source.split(' ')[0]+')'+(expired?' — EXPIRED, check for new card':'');
   [document.getElementById('rate-card-status'),document.getElementById('rate-card-status-print')].forEach(el=>{
     if(!el)return;
     el.textContent=text;
@@ -1249,7 +1246,7 @@ function recalcTotalFromBreakdown(){
   const ttDeposit=parseMoney(document.getElementById('landed-tt-deposit-fee').value);
   const ttBalance=parseMoney(document.getElementById('landed-tt-balance-fee').value);
   const heavyLift=document.getElementById('landed-heavy-lift').checked?370:0;
-  const demurrage=document.getElementById('landed-demurrage').checked?125:0;
+  const demurrage=document.getElementById('landed-demurrage').checked?185:0;
   const sideloader=parseMoney(document.getElementById('landed-sideloader-fee').value);
   const total=breakdownSum+ttDeposit+ttBalance+heavyLift+demurrage+sideloader;
   document.getElementById('landed-total-charge').value=total.toFixed(2);
@@ -1333,6 +1330,7 @@ function updateLandedCalculator(){
     }
   }
 
+  renderRateCardStatus();
   const totalCbm=getLandedTotalCbm();
   const items=getFreightBreakdownItems(mode,port,exchangeRate,totalCbm);
   renderFreightBreakdown(items);
@@ -1343,7 +1341,7 @@ function updateLandedCalculator(){
     const ttDeposit=parseMoney(document.getElementById('landed-tt-deposit-fee').value);
     const ttBalance=parseMoney(document.getElementById('landed-tt-balance-fee').value);
     const heavyLift=document.getElementById('landed-heavy-lift').checked?370:0;
-    const demurrage=document.getElementById('landed-demurrage').checked?125:0;
+    const demurrage=document.getElementById('landed-demurrage').checked?185:0;
     const sideloader=parseMoney(document.getElementById('landed-sideloader-fee').value);
     const chargeTotal=breakdownSum+ttDeposit+ttBalance+heavyLift+demurrage+sideloader;
     totalChargeInput.value=chargeTotal.toFixed(2);
@@ -1529,7 +1527,7 @@ function computeSoloFreightTotal(mode,port,exchangeRate,itemCbm,totalCharge){
     const ttDeposit=parseMoney(document.getElementById('landed-tt-deposit-fee').value);
     const ttBalance=parseMoney(document.getElementById('landed-tt-balance-fee').value);
     const heavyLift=document.getElementById('landed-heavy-lift').checked?370:0;
-    const demurrage=document.getElementById('landed-demurrage').checked?125:0;
+    const demurrage=document.getElementById('landed-demurrage').checked?185:0;
     const sideloader=parseMoney(document.getElementById('landed-sideloader-fee').value);
     return breakdownSum+ttDeposit+ttBalance+heavyLift+demurrage+sideloader;
   }
@@ -1697,7 +1695,7 @@ function printLandedCost(){
   if(ttDep) chargeRows.push(['Westpac TT deposit fee',fmtCurrency(ttDep)]);
   if(ttBal) chargeRows.push(['Westpac TT balance fee',fmtCurrency(ttBal)]);
   if(document.getElementById('landed-heavy-lift').checked) chargeRows.push(['Heavy lift',fmtCurrency(370)]);
-  if(document.getElementById('landed-demurrage').checked) chargeRows.push(['Demurrage / terminal',fmtCurrency(125)]);
+  if(document.getElementById('landed-demurrage').checked) chargeRows.push(['Demurrage / terminal',fmtCurrency(185)]);
   if(sideloader) chargeRows.push(['Sideloader fee',fmtCurrency(sideloader)]);
   if(_totalManualOverride) chargeRows.push(['Freight total','manually overridden']);
 

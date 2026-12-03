@@ -341,8 +341,8 @@ test('loads the landed cost calculator and computes landed cost values', async (
   await page.locator('#landed-exchange-rate').fill('0.65');
   await page.locator('#landed-tt-balance-fee').fill('15');
 
-  await expect(page.locator('#landed-ocean-freight')).toHaveValue('2650');
-  await expect(page.locator('#landed-carrier')).toHaveValue('OOCL');
+  await expect(page.locator('#landed-ocean-freight')).toHaveValue('3300');
+  await expect(page.locator('#landed-carrier')).toHaveValue('MSC');
 
   await page.locator('#landed-product-body input[data-field="desc"]').first().fill('Test bag');
   await page.locator('#landed-product-body input[data-field="usd-price"]').first().fill('4.50');
@@ -439,26 +439,26 @@ test('landed cost: no SKU column; CBM popover and SKU dropdown stay fully on-scr
   expect(dbox.y + dbox.height).toBeLessThanOrEqual(vp.height + 1);
 });
 
-test('landed cost: rate card (Oct 2026) — ocean freight, carrier, and ports', async ({ page }) => {
+test('landed cost: rate card (Dec 2026 Transways FCL) — ocean freight, carrier, and ports', async ({ page }) => {
   await mockQuotesApi(page);
   await page.goto(appPath);
   await page.locator('button.tab', { hasText: 'Landed Cost Calculator' }).click();
   await page.locator('#landed-ship-mode').selectOption('20ft FCL');
 
-  // China lanes use the named OOCL rate (COSCO not offered on the Oct card).
+  // China lanes: carrier TBC on the Transways card (only Colombo names MSC).
   await page.locator('#landed-origin-port').selectOption('Shanghai');
-  await expect(page.locator('#landed-ocean-freight')).toHaveValue('2725');
-  await expect(page.locator('#landed-carrier')).toHaveValue('OOCL');
+  await expect(page.locator('#landed-ocean-freight')).toHaveValue('1800');
+  await expect(page.locator('#landed-carrier')).toHaveValue('TBC');
 
   // 40ft rate for the same lane.
   await page.locator('#landed-ship-mode').selectOption('40ft FCL');
-  await expect(page.locator('#landed-ocean-freight')).toHaveValue('5450');
+  await expect(page.locator('#landed-ocean-freight')).toHaveValue('3550');
 
   // Shekou is selectable and calculates.
   await page.locator('#landed-ship-mode').selectOption('20ft FCL');
   await page.locator('#landed-origin-port').selectOption('Shekou');
-  await expect(page.locator('#landed-ocean-freight')).toHaveValue('2725');
-  await expect(page.locator('#landed-carrier')).toHaveValue('OOCL');
+  await expect(page.locator('#landed-ocean-freight')).toHaveValue('1800');
+  await expect(page.locator('#landed-carrier')).toHaveValue('TBC');
 
   // Default exchange rate matches the card.
   await expect(page.locator('#landed-exchange-rate')).toHaveValue('0.6814');
@@ -807,7 +807,7 @@ test('landed cost: FCL solo landed/bag equals full freight ÷ item cartons', asy
   expect(Math.abs(solo - expected)).toBeLessThan(0.001);
 });
 
-test('landed cost: Oct 2026 FCL — Xiamen 40ft total (OOCL charges) and Colombo surrender fee', async ({ page }) => {
+test('landed cost: Dec 2026 Transways FCL — Xiamen 40ft total and flat destination charges', async ({ page }) => {
   await mockQuotesApi(page);
   await page.goto(appPath);
   await page.locator('button.tab', { hasText: 'Landed Cost Calculator' }).click();
@@ -815,21 +815,41 @@ test('landed cost: Oct 2026 FCL — Xiamen 40ft total (OOCL charges) and Colombo
   await page.locator('#landed-ship-mode').selectOption('40ft FCL');
   await page.locator('#landed-origin-port').selectOption('Xiamen');
   await page.locator('#landed-exchange-rate').fill('0.6814');
-  // Ocean 5450/0.6814=7998.24 + port service 925 + doc 160 + DO 50 + cargo 85 + EDI 30
-  // + customs 80 + quarantine 45 + cartage 435 + fuel 40% 174 + slot 320 + PIL 285
-  // + tolls 25 + TT deposit 30 = 10642.24
-  await expect(page.locator('#landed-total-charge')).toHaveValue('10642.24');
+  // Ocean 3550/0.6814=5209.86 + port service 1050 + doc 175 + equip maint 45
+  // + carrier security 54 + customs 95 + DO 55 + AQIS 45 + cartage 500
+  // + fuel 38.5% 192.50 + slot/dehire/COR 375 + PIL 325 + tolls 95
+  // + TT deposit 30 = 8246.36
+  await expect(page.locator('#landed-total-charge')).toHaveValue('8246.36');
   const ps = page.locator('#freight-breakdown-body input[data-breakdown-key="portService"]');
-  expect(parseFloat(await ps.inputValue())).toBe(925);
+  expect(parseFloat(await ps.inputValue())).toBe(1050);
+  expect(parseFloat(await page.locator('#freight-breakdown-body input[data-breakdown-key="equipmentMaintenance"]').inputValue())).toBe(45);
+  expect(parseFloat(await page.locator('#freight-breakdown-body input[data-breakdown-key="domesticFuel"]').inputValue())).toBeCloseTo(192.5, 2);
 
-  // Surrender fee: Colombo only.
-  await expect(page.locator('#freight-breakdown-body input[data-breakdown-key="surrenderFee"]')).toHaveCount(0);
+  // 20ft schedule: port service 750, equipment maintenance 32, cartage 490.
+  await page.locator('#landed-ship-mode').selectOption('20ft FCL');
+  expect(parseFloat(await ps.inputValue())).toBe(750);
+  expect(parseFloat(await page.locator('#freight-breakdown-body input[data-breakdown-key="equipmentMaintenance"]').inputValue())).toBe(32);
+  expect(parseFloat(await page.locator('#freight-breakdown-body input[data-breakdown-key="cartage"]').inputValue())).toBe(490);
+
+  // The Cyclone-era Colombo surrender fee is not on the Transways card.
   await page.locator('#landed-origin-port').selectOption('Colombo');
-  const sf = page.locator('#freight-breakdown-body input[data-breakdown-key="surrenderFee"]');
-  await expect(sf).toHaveCount(1);
-  expect(parseFloat(await sf.inputValue())).toBe(25);
-  await page.locator('#landed-origin-port').selectOption('Shanghai');
   await expect(page.locator('#freight-breakdown-body input[data-breakdown-key="surrenderFee"]')).toHaveCount(0);
+});
+
+test('rate card status is per mode: Transways for FCL, Cyclone for LCL', async ({ page }) => {
+  await page.addInitScript(() => { window.__RATE_TEST_TODAY = '2026-12-05'; });
+  await page.goto(appPath);
+  await page.locator('button.tab', { hasText: 'Landed Cost Calculator' }).click();
+  const status = page.locator('#rate-card-status');
+  // Default mode is LCL — still on the (now expired) Cyclone Oct card.
+  await expect(status).toHaveText('Rates: 15–31 Oct 2026 (Cyclone) — EXPIRED, check for new card');
+  // FCL modes switch to the current Transways card.
+  await page.locator('#landed-ship-mode').selectOption('40ft FCL');
+  await expect(status).toHaveText('Rates: 1–14 Dec 2026 (Transways)');
+  await expect(status).not.toHaveClass(/expired/);
+  // Past the Transways validTo it expires too.
+  await page.evaluate(() => { window.__RATE_TEST_TODAY = '2026-12-20'; updateLandedCalculator(); });
+  await expect(status).toHaveText('Rates: 1–14 Dec 2026 (Transways) — EXPIRED, check for new card');
 });
 
 test('landed cost: LCL freight total includes ocean freight and PSS, both overridable', async ({ page }) => {
@@ -986,8 +1006,8 @@ test('landed cost: dedicated print shows the full-width table; workings print on
   // Shipment charges summary prints with charge lines and a dollar total (widgets hidden, values shown).
   const charges = page.locator('#landed-charges-print');
   await expect(charges).toBeVisible();
-  await expect(charges).toContainText('Cargo reporting');
-  await expect(charges).toContainText('Customs clearance');
+  await expect(charges).toContainText('AQIS Fee');
+  await expect(charges).toContainText('Customs Clearance');
   await expect(charges).toContainText('Total freight & charges');
   await expect(charges.locator('.lcp-total')).toContainText('$');
   await expect(charges.locator('.lcp-row').first()).toBeVisible();

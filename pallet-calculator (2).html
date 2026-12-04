@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pallet Calculator</title>
+<style>
+/* VOICE: practical warehouse tool, plain and quick to read at a glance
+   IDEA: a loaded pallet on the dock, with the stacking plan chalked beside it
+   PICTURE: live isometric pallet stack, layers alternating so the criss-cross shows
+   COLOUR and TYPE: kraft carton brown, pallet blue, white; Barlow Condensed figures like dock signage
+   LAYOUT: inputs left, live pallet and figures right; layer plans and comparison below */
+:root{color-scheme:light;
+/* QIS quoting tool dashboard palette */
+--paper:#F5F3EE;--bg:#FFFFFF;--ink:#22314A;--mut:#5E6774;
+--line:#E3E0D8;--panel:#F5F3EE;--accent:#B98A3C;--accent-soft:#F3EADA;
+/* Pallet blue and carton kraft stay: they colour the product drawings, not the UI */
+--blue:#1757b8;--blue2:#0f3f88;--blue3:#0a2c62;
+--k1:#d9ad74;--k2:#b8854c;--k3:#9a6b37;
+--j1:#ecd3a8;--j2:#cfa56b;--j3:#ad8148;
+--warn:#b3261e;--ok:#1d7a46}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Avenir Next","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--ink);color:#fff}
+.embed header{display:none}
+.embed body{background:transparent}
+header .band{padding-block:20px}
+h1{font:700 clamp(32px,5vw,46px)/1.05 "Avenir Next","Segoe UI",system-ui,sans-serif;margin:0;text-wrap:balance}
+header p{margin:4px 0 0;color:#cfd6e2;font-size:16px}
+h2{font:600 24px/1.1 "Avenir Next","Segoe UI",system-ui,sans-serif;margin:0 0 12px}
+.main{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.res{order:-1}}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font:600 20px/1 "Avenir Next","Segoe UI",system-ui,sans-serif;margin-bottom:10px;padding:0}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+label{display:block;font-size:14px;color:var(--mut);font-weight:500}
+input,select{width:100%;font:16px "Avenir Next","Segoe UI",system-ui,sans-serif;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px;margin-top:3px}
+.chip,.pc,.plan svg,#ft{background:var(--bg)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+input:disabled{opacity:.55}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;font-size:15px;color:var(--ink)}
+.chips{flex-direction:column;align-items:stretch}.chip{border-radius:10px;padding:8px 14px}
+.chip b{display:block;font-weight:600}.tag[hidden]{display:none}.chip small{display:block;font-size:14px;color:var(--mut)}
+.chip input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--ink)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg.three{grid-template-columns:1fr 1fr 1fr}.seg button{font:600 15px "Avenir Next","Segoe UI",system-ui,sans-serif;border:0;background:transparent;color:var(--ink);min-height:44px;cursor:pointer;padding:6px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn{font:600 15px "Avenir Next","Segoe UI",system-ui,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;min-height:44px;padding:0 16px;cursor:pointer}
+.res{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.5vw,28px)}
+.big{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:end}
+.big b{font:600 clamp(48px,8vw,80px)/.95 "Avenir Next","Segoe UI",system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.big span{font-size:17px;color:var(--mut)}.big .tag{color:#fff;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:18px 0}
+@media(max-width:1100px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--panel);border-radius:10px;padding:10px 12px}
+.stat small{display:block;font-size:13px;color:var(--mut)}
+.stat strong{font:600 22px/1.2 "Avenir Next","Segoe UI",system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fig{position:relative;min-height:340px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.notes{margin:0;padding:0;list-style:none}
+.notes li{padding:8px 12px;border-radius:8px;margin-top:8px;font-size:15px;background:var(--panel)}
+.notes .w{color:var(--warn);border-left:4px solid var(--warn)}
+.notes .g{color:var(--ok);border-left:4px solid var(--ok)}
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:600px){.plans{grid-template-columns:minmax(0,1fr)}}
+.plan svg{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line)}
+.plan h3{font:600 18px "Avenir Next","Segoe UI",system-ui,sans-serif;margin:0 0 6px}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:10px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mut);font-size:14px}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--accent-soft)}
+tr.sel{background:var(--accent-soft);box-shadow:inset 4px 0 var(--accent)}
+.tag{font-size:12px;background:var(--accent);color:#fff;border-radius:4px;padding:1px 6px;margin-left:6px}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ordb{background:transparent;border-top:1px solid var(--line)}
+#ft{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;margin:6px 0 0;user-select:all}
+.lnk{background:none;border:0;color:var(--accent);font:600 15px "Avenir Next","Segoe UI",system-ui,sans-serif;cursor:pointer;min-height:44px;padding:0 8px}
+tr.tot td{font-weight:600;border-bottom:0}
+.tot2{display:flex;flex-wrap:wrap;gap:8px 28px;font-size:17px;margin-bottom:14px}.tot2 b{font:600 28px/1 "Avenir Next","Segoe UI",system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.pcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:14px}
+.pc{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.pc.sel{box-shadow:inset 4px 0 var(--accent)}
+.ph{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.ph b{font:600 20px "Avenir Next","Segoe UI",system-ui,sans-serif}.ph small{display:block;color:var(--mut);font-size:14px}
+.hm{font:600 22px/1.2 "Avenir Next","Segoe UI",system-ui,sans-serif;margin:10px 0 4px}.hm span{display:block;font:400 14px "Avenir Next","Segoe UI",system-ui,sans-serif;color:var(--mut);margin-top:2px}
+.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pics figure{margin:0}.pics svg{width:100%;height:auto;max-height:220px;display:block}
+.pics figcaption{font-size:14px;color:var(--mut);text-align:center}.pics figcaption b{color:var(--ink)}
+.empty{color:var(--mut);font-size:17px;margin:8px 0 0}
+.foot{color:var(--mut);font-size:13px}
+@media(prefers-reduced-motion:no-preference){#iso g{transition:opacity .25s}}
+</style>
+</head>
+<body>
+<header><div class="band"><div class="wrap">
+<h1>Pallet calculator</h1>
+<p>Works out the most cartons per pallet, with layers criss-crossed for a stable load.</p>
+</div></div></header>
+
+<div class="band"><div class="wrap main">
+<form id="f" autocomplete="off">
+<fieldset><legend>Units</legend>
+<div class="seg three" role="group" aria-label="Units"><button type="button" data-u="1" aria-pressed="true">mm</button><button type="button" data-u="10" aria-pressed="false">cm</button><button type="button" data-u="1000" aria-pressed="false">m</button></div>
+</fieldset>
+<fieldset><legend>Pallet</legend>
+<label>Pallet size<select id="ps"><option value="au">AU standard (1165 × 1165 mm)</option><option value="c">Custom size</option></select></label>
+<div class="row two" style="margin-top:10px">
+<label>Length (<span class="un">mm</span>)<input id="pl" type="number" inputmode="decimal" value="1165" disabled></label>
+<label>Width (<span class="un">mm</span>)<input id="pw" type="number" inputmode="decimal" value="1165" disabled></label>
+</div>
+<div class="row two">
+<label>Pallet height (<span class="un">mm</span>)<input id="ph" type="number" inputmode="decimal" value="150"></label>
+<label>Pallet weight (kg)<input id="pk" type="number" inputmode="decimal" value="30"></label>
+</div>
+<p class="hint">150 mm (15 cm) and 30 kg are typical for a CHEP pallet. Change them if yours differ.</p>
+</fieldset>
+
+<fieldset><legend>Carton</legend>
+<label style="margin-bottom:10px">Carton name or code (optional)<input id="cn" type="text" placeholder="e.g. RSC 430"></label>
+<div class="row">
+<label>Length (<span class="un">mm</span>)<input id="cl" type="number" inputmode="decimal"></label>
+<label>Width (<span class="un">mm</span>)<input id="cw" type="number" inputmode="decimal"></label>
+<label>Height (<span class="un">mm</span>)<input id="ch" type="number" inputmode="decimal"></label>
+</div>
+<div class="row two">
+<label>Weight per carton (kg)<input id="ck" type="number" inputmode="decimal"></label>
+<label>How many cartons<input id="oq" type="number" inputmode="numeric"></label>
+</div>
+<div class="btns"><button type="button" class="btn pri" id="add">Add carton size</button><button type="button" class="btn" id="cxl" hidden>Cancel edit</button></div>
+<p class="hint" id="addh">Order has more than one carton size? Fill in the first, press Add carton size, then fill in the next. Each size gets its own pallets.</p>
+</fieldset>
+
+<fieldset><legend>Limits</legend>
+<div class="row two">
+<label>Max height incl. pallet (<span class="un">mm</span>)<input id="mh" type="number" inputmode="decimal"></label>
+<label>Max gross weight (kg)<input id="mk" type="number" inputmode="decimal"></label>
+</div>
+<p class="hint">Enter at least one. Gross weight includes the pallet.</p>
+</fieldset>
+
+<fieldset><legend>Which ways can the carton go?</legend>
+<div class="chips" id="ors"></div>
+<p class="hint">Sizes read as length × width on the pallet × height, with your carton's L, W and H in brackets. Untick any way the carton can't go, e.g. "this way up" stock or cartons that crush on their side.</p>
+</fieldset>
+
+<fieldset><legend>Stacking</legend>
+<div class="seg" role="group" aria-label="Stacking method">
+<button type="button" id="mI" aria-pressed="true">Criss-cross layers</button>
+<button type="button" id="mM" aria-pressed="false">Most cartons</button>
+</div>
+<label class="chip" style="margin-top:10px"><input type="checkbox" id="edge" checked><span><b>Spread cartons to the pallet edges</b><small>Shares any spare room out as small gaps between cartons, so the stack uses the whole pallet</small></span></label>
+<p class="hint">Criss-cross turns every second layer so cartons bridge the joins below. Most cartons ignores stability.</p>
+</fieldset>
+
+<div class="btns"><button type="button" class="btn" id="ex">Load example</button><button type="button" class="btn" id="clr">Clear carton</button></div>
+</form>
+
+<section class="res" aria-live="polite">
+<div id="head"></div>
+<div class="fig"><svg id="iso" role="img" aria-label="Pallet stack view"></svg></div>
+<ul class="notes" id="notes"></ul>
+</section>
+</div></div>
+
+<div class="band ordb"><div class="wrap">
+<h2>Pallets for this order</h2>
+<div id="ordx"></div>
+<div class="btns" style="margin-top:14px"><button type="button" class="btn pri" id="copy">Copy for freight booking</button><button type="button" class="btn" id="clrO">Clear order</button></div>
+<p class="foot">This is the text that gets copied:</p>
+<pre id="ft"></pre>
+</div></div>
+
+<div class="band" id="more" hidden><div class="wrap">
+<h2>Layer plans</h2>
+<div class="plans">
+<div class="plan"><h3>Layers 1, 3, 5…</h3><svg id="p1"></svg></div>
+<div class="plan"><h3>Layers 2, 4, 6…</h3><svg id="p2"></svg></div>
+</div>
+<div class="key"><span><i style="background:var(--k1)"></i>Carton one way</span><span><i style="background:var(--j1)"></i>Carton turned 90°</span><span><i style="border:2px dashed var(--warn)"></i>Sits straight on the carton below (no bridging)</span></div>
+
+<h2 style="margin-top:32px">Every way compared</h2>
+<p class="foot" style="margin-top:-6px">Tap a row to show it above.</p>
+<div class="scroll"><table>
+<thead><tr><th>Carton position</th><th>Per layer</th><th>Layers</th><th>Per pallet</th><th>Height</th><th>Gross kg</th><th>Stability</th><th>Even layers</th><th>Quality</th><th>Stopped by</th></tr></thead>
+<tbody id="tb"></tbody></table></div>
+<p class="foot"><b>How Recommended is picked.</b> It starts with the highest quality stack. Another position only takes over if it fits at least 10% more cartons per pallet. Quality is out of 100: stability 60%, even layers 40%. Stability combines bridging (40%), how fully each layer sits on the one below with no cartons over a gap (30%), and how steady each carton stands (30%): a carton taller than its narrowest base side scores lower. Even layers combines how much of the deck is covered with how solid the layer is, so holes and notches score lower.</p>
+<p class="foot">Bridging is the share of cartons in layer 2 that sit across a join, not straight on top of one carton. Above about 25% the layers lock together; 0% means the stack is just columns.</p>
+</div></div>
+
+<script>
+{
+/* Embedded inside the QIS quoting tool: hide the standalone header and report
+   content height to the parent so the iframe grows with the page. */
+if(window.self!==window.top){
+  document.documentElement.classList.add('embed');
+  const report=()=>{try{parent.postMessage({type:'pallet-height',h:document.documentElement.scrollHeight},'*')}catch(e){}};
+  if(window.ResizeObserver)new ResizeObserver(report).observe(document.documentElement);
+  window.addEventListener('load',report);
+}
+const $=id=>document.getElementById(id);
+const v=id=>{const n=parseFloat($(id).value);return isFinite(n)&&n>0?n:null};
+const fmt=n=>n.toLocaleString('en-AU',{maximumFractionDigits:1});
+const IDS=['ps','pl','pw','ph','pk','cn','cl','cw','ch','ck','mh','mk','oq'];
+let mode='I',sel=null,off={},U=1,edge=true,lines=[],editI=null;
+const LEN=['pl','pw','ph','cl','cw','ch','mh'];
+const un=()=>U===1?'mm':U===10?'cm':'m';
+const fl=n=>(n/U).toLocaleString('en-AU',{maximumFractionDigits:U===1000?3:U===10?1:0});
+const fu=n=>fl(n)+' '+un();
+const vl=id=>{const n=v(id);return n?n*U:null};
+
+/* ---- layer patterns ---- */
+function grid(w,h,a,b,o,ox,oy,out){const c=Math.floor(w/a+1e-9),r=Math.floor(h/b+1e-9);if(out)for(let i=0;i<c;i++)for(let j=0;j<r;j++)out.push({x:ox+i*a,y:oy+j*b,w:a,d:b,o});return c*r}
+function dpPattern(L,W,a,b){
+  if(Math.floor(L/Math.min(a,b))*Math.floor(W/Math.min(a,b))>160)return null;
+  const vals=lim=>{const s=new Set([0]);for(let i=0;i*a<=lim;i++)for(let j=0;i*a+j*b<=lim;j++)s.add(i*a+j*b);return[...s].sort((p,q)=>p-q)};
+  const X=vals(L),Y=vals(W),nm=(t,A)=>{let r=0;for(const x of A)if(x<=t+1e-9)r=x;return r};
+  const memo=new Map();
+  const better=(p,q)=>p.n>q.n||(p.n===q.n&&Math.min(p.a,p.b)>Math.min(q.a,q.b));
+  function f(w,h){w=nm(w,X);h=nm(h,Y);const k=w+'|'+h;if(memo.has(k))return memo.get(k);
+    let n1=grid(w,h,a,b),n2=grid(w,h,b,a);
+    let best=n1>=n2?{n:n1,a:n1,b:0,t:'g0',w,h}:{n:n2,a:0,b:n2,t:'g1',w,h};
+    memo.set(k,best);
+    for(const x of X){if(x<=0||x>w/2)continue;const p=f(x,h),q=f(w-x,h),c={n:p.n+q.n,a:p.a+q.a,b:p.b+q.b,t:'v',c:x,w,h};if(better(c,best))best=c}
+    for(const y of Y){if(y<=0||y>h/2)continue;const p=f(w,y),q=f(w,h-y),c={n:p.n+q.n,a:p.a+q.a,b:p.b+q.b,t:'h',c:y,w,h};if(better(c,best))best=c}
+    memo.set(k,best);return best}
+  function build(w,h,ox,oy,out){const s=f(w,h);
+    if(s.t==='g0')grid(s.w,s.h,a,b,0,ox,oy,out);else if(s.t==='g1')grid(s.w,s.h,b,a,1,ox,oy,out);
+    else if(s.t==='v'){build(s.c,s.h,ox,oy,out);build(s.w-s.c,s.h,ox+s.c,oy,out)}
+    else{build(s.w,s.c,ox,oy,out);build(s.w,s.h-s.c,ox,oy+s.c,out)}}
+  const out=[];build(L,W,0,0,out);return out}
+function candidates(L,W,a,b){
+  const C=[];
+  for(let i=0;i*a<=L;i++){const o=[];grid(i*a,W,a,b,0,0,0,o);grid(L-i*a,W,b,a,1,i*a,0,o);C.push(o)}
+  for(let j=0;j*b<=W;j++){const o=[];grid(L,j*b,a,b,0,0,0,o);grid(L,W-j*b,b,a,1,0,j*b,o);C.push(o)}
+  const d=dpPattern(L,W,a,b);if(d)C.push(d);
+  const ca=Math.floor(L/a),cb=Math.floor(L/b),ra=Math.floor(W/a),rb=Math.floor(W/b);
+  if(a!==b&&Math.max(ca,cb,ra,rb)<=12)
+  for(let c1=1;c1<=ca;c1++)for(let r1=1;r1<=rb;r1++)for(let c2=1;c2<=cb;c2++)for(let r2=1;r2<=ra;r2++){
+    const P=c1*a,Q=r1*b,R=c2*b,S=r2*a;
+    if(P+R>L+1e-9||Q+S>W+1e-9||(R<P&&S<Q)||(P<R&&Q<S))continue;
+    const o=[];grid(P,Q,a,b,0,0,0,o);grid(R,S,b,a,1,P,0,o);grid(P,Q,a,b,0,R,S,o);grid(R,S,b,a,1,0,Q,o);C.push(o)}
+  return C.filter(c=>c.length)}
+function centre(p,L,W){let mx=0,my=0;for(const r of p){mx=Math.max(mx,r.x+r.w);my=Math.max(my,r.y+r.d)}const dx=(L-mx)/2,dy=(W-my)/2;return p.map(r=>({...r,x:r.x+dx,y:r.y+dy}))}
+function split(p,ax,b0,b1){
+  const X=ax?'y':'x',S=ax?'d':'w';
+  const cuts=[...new Set(p.map(r=>r[X]+r[S]))].filter(c=>p.every(r=>r[X]>=c-.5||r[X]+r[S]<=c+.5)&&p.some(r=>r[X]>=c-.5)&&p.some(r=>r[X]+r[S]<=c+.5));
+  if(!cuts.length)return null;
+  const mid=(b0+b1)/2;
+  const c=cuts.sort((u,v)=>Math.abs(u-mid)-Math.abs(v-mid))[0];
+  const lo=p.filter(r=>r[X]+r[S]<=c+.5),hi=p.filter(r=>r[X]>=c-.5);
+  const d0=Math.min(...lo.map(r=>r[X]))-b0,d1=b1-Math.max(...hi.map(r=>r[X]+r[S]));
+  lo.forEach(r=>r[X]-=d0);hi.forEach(r=>r[X]+=d1);return[lo,hi]}
+/* spread the layer so the outside cartons sit on the pallet edges, with the spare room shared out evenly between the rows and columns */
+function evenOut(p,L,W){
+  p=p.map(r=>({...r}));
+  const rec=(g,B,ax)=>{
+    for(const a of[ax,1-ax]){
+      const X=a?'y':'x',S=a?'d':'w',lo=B[a*2],hi=B[a*2+1];
+      const b0=Math.min(...g.map(r=>r[X])),b1=Math.max(...g.map(r=>r[X]+r[S]));
+      const cuts=[...new Set(g.map(r=>r[X]+r[S]))].filter(c=>c<b1-.5&&g.every(r=>r[X]>=c-.5||r[X]+r[S]<=c+.5)).sort((u,v)=>u-v);
+      if(!cuts.length)continue;
+      const sp=Math.max(0,(hi-lo)-(b1-b0))/cuts.length,bands=cuts.map(()=>[]).concat([[]]);
+      for(const r of g){const k=cuts.filter(c=>c<=r[X]+.5).length;r[X]=lo+(r[X]-b0)+k*sp;bands[k].push(r)}
+      for(const band of bands){if(!band.length)continue;
+        const nb=[...B];nb[a*2]=Math.min(...band.map(r=>r[X]));nb[a*2+1]=Math.max(...band.map(r=>r[X]+r[S]));
+        rec(band,nb,1-a)}
+      return}
+    for(const a of[0,1]){const X=a?'y':'x',S=a?'d':'w';
+      const b0=Math.min(...g.map(r=>r[X])),b1=Math.max(...g.map(r=>r[X]+r[S])),d=(B[a*2]+B[a*2+1])/2-(b0+b1)/2;
+      g.forEach(r=>r[X]+=d)}};
+  rec(p,[0,L,0,W],0);
+  return p}
+/* a loose row or column of cartons sitting together with spare room: put one at each end, one gap in the middle */
+function spread(p){
+  p=p.map(r=>({...r}));
+  const bx0=Math.min(...p.map(r=>r.x)),bx1=Math.max(...p.map(r=>r.x+r.w)),by0=Math.min(...p.map(r=>r.y)),by1=Math.max(...p.map(r=>r.y+r.d));
+  const hit=(a,b)=>Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>.5&&Math.min(a.y+a.d,b.y+b.d)-Math.max(a.y,b.y)>.5;
+  for(const ax of[1,0]){
+    const k=ax?(r=>r.x+'|'+r.w):(r=>r.y+'|'+r.d),G=new Map();
+    for(const r of p){const key=k(r);if(!G.has(key))G.set(key,[]);G.get(key).push(r)}
+    for(const g of G.values()){if(g.length<2)continue;
+      const keep=g.map(r=>({x:r.x,y:r.y}));
+      if(!(ax?split(g,1,by0,by1):split(g,0,bx0,bx1)))continue;
+      if(g.some(r=>p.some(q=>q!==r&&hit(r,q))))g.forEach((r,i)=>{r.x=keep[i].x;r.y=keep[i].y})}}
+  return p}
+function bestSecond(p,L,W){
+  const T=[p.map(r=>({...r,x:L-r.x-r.w,y:W-r.y-r.d})),p.map(r=>({...r,x:L-r.x-r.w})),p.map(r=>({...r,y:W-r.y-r.d}))];
+  if(Math.abs(L-W)<1)T.unshift(p.map(r=>({x:r.y,y:L-r.x-r.w,w:r.d,d:r.w,o:1-r.o})),p.map(r=>({x:W-r.y-r.d,y:r.x,w:r.d,d:r.w,o:1-r.o})));
+  const cs=Math.max(...p.map(r=>Math.max(r.w,r.d))),B=new Map();
+  for(const q of p){const k=Math.floor(q.x/cs)+','+Math.floor(q.y/cs);if(!B.has(k))B.set(k,[]);B.get(k).push(q)}
+  const near=r=>{const out=[],gx=Math.floor(r.x/cs),gy=Math.floor(r.y/cs);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const b=B.get((gx+i)+','+(gy+j));if(b)out.push(...b)}return out};
+  let best=null;
+  for(const t of T){let c=0;
+    for(const r of t){let k=0;const A=r.w*r.d;
+      for(const q of near(r)){const ox=Math.min(r.x+r.w,q.x+q.w)-Math.max(r.x,q.x),oy=Math.min(r.y+r.d,q.y+q.d)-Math.max(r.y,q.y);if(ox>0&&oy>0&&ox*oy>=.1*A)k++}
+      r.stack=k<2;if(r.stack)c++}
+    const br=1-c/t.length;if(!best||br>best.br+1e-9)best={l2:t,br}}
+  return best}
+
+/* ---- orientations ---- */
+function orients(d){
+  const [L,W,H]=d||[vl('cl'),vl('cw'),vl('ch')];if(!L||!W||!H)return[];
+  const [s,m,l]=[{v:L,n:'L'},{v:W,n:'W'},{v:H,n:'H'}].sort((p,q)=>p.v-q.v);
+  const mkO=(k,name,a,b,h)=>({k,name,h:h.v,a:a.v,b:b.v,dims:`${fl(a.v)} × ${fl(b.v)} × ${fl(h.v)} ${un()}`,lwh:`${a.n} × ${b.n} × ${h.n}`});
+  const list=[mkO('flat','Laid flat',l,m,s),mkO('side','On its side',l,s,m),mkO('up','Stood up',m,s,l)];
+  const seen=new Set();return list.filter(o=>{const id=o.h+'|'+o.a+'|'+o.b;if(seen.has(id))return false;seen.add(id);return true})}
+
+function chips(){
+  const os=orients(),box=$('ors');
+  if(!os.length){box.innerHTML='<span class="hint" style="margin:0">Enter carton size to see the options.</span>';return}
+  box.innerHTML=os.map(o=>`<label class="chip"><input type="checkbox" data-k="${o.k}" ${off[o.k]?'':'checked'}><span><b>${o.name}<span class="tag rec" data-rec="${o.k}" hidden>Recommended</span></b><small>${o.dims} (${o.lwh})</small></span></label>`).join('');
+  box.querySelectorAll('input').forEach(i=>i.onchange=()=>{off[i.dataset.k]=!i.checked;sel=null;calc()})}
+
+/* ---- main calc ---- */
+function evaluate(o,P){
+  let raw=candidates(P.L,P.W,o.a,o.b);const mx=Math.max(0,...raw.map(p=>p.length));
+  const seen=new Set();raw=raw.filter(p=>{if(p.length<mx*.8)return false;const k=p.map(r=>r.x+','+r.y+','+r.o).join(';');if(seen.has(k))return false;seen.add(k);return true}).sort((p,q)=>q.length-p.length).slice(0,14);
+  let C=raw.map(p=>{const c=spread(edge?evenOut(centre(p,P.L,P.W),P.L,P.W):centre(p,P.L,P.W));const s=bestSecond(c,P.L,P.W);return{l1:c,l2:s.l2,br:s.br,n:c.length}});
+  const byN=(p,q)=>q.n-p.n||q.br-p.br;
+  C.sort(byN);
+  let pick=C[0],flag=false;
+  if(mode==='I'){const ok=C.filter(c=>c.br>=.25);if(ok.length)pick=ok[0];else flag=true}
+  if(!pick)return null;
+  const n=pick.n,lw=n*(P.ck||0);
+  const byH=P.mh?Math.floor((P.mh-P.ph)/o.h+1e-9):Infinity;
+  const byK=P.mk&&P.ck?Math.floor((P.mk-P.pk)/lw+1e-9):Infinity;
+  const layers=Math.max(0,Math.min(byH,byK));
+  return{...o,...pick,flag,maxN:C[0].n,layers,total:n*layers,height:P.ph+layers*o.h,kg:P.pk+n*layers*(P.ck||0),stop:byH<=byK?'Height':'Weight'}}
+
+function gaps(p,P){let m=0;for(const r of p)for(const q of p){if(q===r)continue;
+  if(Math.abs(q.x-(r.x+r.w))<1e9&&q.x>=r.x+r.w-.5&&Math.min(r.y+r.d,q.y+q.d)-Math.max(r.y,q.y)>.5)m=Math.max(m,Math.min(q.x-(r.x+r.w),999));
+  if(q.y>=r.y+r.d-.5&&Math.min(r.x+r.w,q.x+q.w)-Math.max(r.x,q.x)>.5)m=Math.max(m,Math.min(q.y-(r.y+r.d),999))}
+  let best=0;for(const r of p){let nx=1e9,ny=1e9;for(const q of p){if(q===r)continue;
+    if(q.x>=r.x+r.w-.5&&Math.min(r.y+r.d,q.y+q.d)-Math.max(r.y,q.y)>.5)nx=Math.min(nx,q.x-(r.x+r.w));
+    if(q.y>=r.y+r.d-.5&&Math.min(r.x+r.w,q.x+q.w)-Math.max(r.x,q.x)>.5)ny=Math.min(ny,q.y-(r.y+r.d))}
+    for(const g of[nx,ny])if(g<1e9&&g>best)best=g}
+  return best>=2?'up to '+fu(best):''}
+function rank(R,P){
+  const maxT=Math.max(1,...R.map(x=>x.total));
+  const area=p=>p.reduce((t,c)=>t+c.w*c.d,0);
+  const supp=(top,bot)=>{let s=0;for(const r of top)for(const q of bot){const ox=Math.min(r.x+r.w,q.x+q.w)-Math.max(r.x,q.x),oy=Math.min(r.y+r.d,q.y+q.d)-Math.max(r.y,q.y);if(ox>0&&oy>0)s+=ox*oy}return s/area(top)};
+  for(const x of R){
+    let mx=0,my=0,nx=1e9,ny=1e9;for(const c of x.l1){mx=Math.max(mx,c.x+c.w);my=Math.max(my,c.y+c.d);nx=Math.min(nx,c.x);ny=Math.min(ny,c.y)}
+    x.cov=area(x.l1)/(P.L*P.W);
+    x.fill=area(x.l1)/((mx-nx)*(my-ny));
+    x.even=.5*x.cov+.5*x.fill**2;
+    x.sup=Math.min(supp(x.l2,x.l1),supp(x.l1,x.l2));
+    x.slim=Math.min(1,Math.max(0,1-(x.h/Math.min(x.a,x.b)-1)));
+    x.stab=x.layers>1?.4*x.br+.3*x.sup+.3*x.slim:x.slim;
+    x.score=x.total?.6*x.stab+.4*x.even:0}
+  const ok=R.filter(x=>x.total>0);
+  let auto=[...(ok.length?ok:R)].sort((p,q)=>q.score-p.score||q.total-p.total)[0];
+  for(;;){const up=ok.filter(x=>x.total>=auto.total*1.1-1e-9).sort((p,q)=>q.score-p.score||q.total-p.total)[0];if(!up)break;up.beat=auto;auto=up}
+  return auto}
+function readP(){return{L:vl('pl'),W:vl('pw'),ph:vl('ph')||0,pk:v('pk')||0,ck:v('ck'),mh:vl('mh'),mk:v('mk'),oq:v('oq')}}
+
+function calc(){
+  save();renderOrder();
+  const P=readP(),os=orients().filter(o=>!off[o.k]);
+  const head=$('head'),notes=$('notes');
+  const msg=t=>{document.querySelectorAll('.rec').forEach(x=>x.hidden=true);head.innerHTML=`<p class="empty">${t}</p>`;notes.innerHTML='';$('more').hidden=true;drawIso(null,P)};
+  if(!P.L||!P.W)return msg('Enter the pallet size.');
+  if(!orients().length)return msg('Enter the carton length, width and height to start.');
+  if(!os.length)return msg('Tick at least one way the carton can go.');
+  if(!P.mh&&!P.mk)return msg('Enter a max height or max gross weight so the stack has a limit.');
+  if(P.mk&&!P.ck&&!P.mh)return msg('Enter the carton weight, or a max height, to work out layers.');
+  const R=os.map(o=>evaluate(o,P)).filter(Boolean);
+  if(!R.length)return msg('The carton is bigger than the pallet in every allowed position. With no overhang, it won\'t fit.');
+  if(!R.some(x=>x.total>0)){
+    const minH=Math.min(...R.map(x=>x.h)),minKg=Math.min(...R.map(x=>x.n))*(P.ck||0);
+    if(P.mh&&P.mh<P.ph+minH)return msg(`Nothing fits under ${fu(P.mh)}. The max height includes the ${fu(P.ph)} pallet, so it needs to be at least ${fu(P.ph+minH)} for one layer.${P.mh<500?` Did you mean ${fu(P.mh*10)}?`:''}`);
+    return msg(`One layer weighs more than the ${fmt(P.mk)} kg limit (pallet ${fmt(P.pk)} kg + ${fmt(minKg)} kg of cartons). Raise the max weight or allow another carton position.`)}
+  const auto=rank(R,P);
+  let r=R.find(x=>x.k===sel)||auto;
+  document.querySelectorAll('.rec').forEach(t=>t.hidden=t.dataset.rec!==auto.k);
+  if(!r.total&&!r.n)return msg('Nothing fits.');
+
+  head.innerHTML=`<div class="big"><b>${r.total.toLocaleString('en-AU')}</b><span>cartons per pallet${r===auto?'<span class="tag">Recommended</span>':''}<br>${r.n} per layer × ${r.layers} layer${r.layers===1?'':'s'} · ${r.name.toLowerCase()}, ${r.dims} (${r.lwh})${r===auto?'':' (your pick)'}</span></div>
+  <div class="stats">
+  <div class="stat"><small>Total height</small><strong>${fu(r.height)}</strong></div>
+  <div class="stat"><small>Gross weight</small><strong>${P.ck?fmt(r.kg)+' kg':'n/a'}</strong></div>
+  <div class="stat"><small>Stability</small><strong>${Math.round(r.stab*100)}%</strong></div>
+  <div class="stat"><small>Even layers</small><strong>${Math.round(r.even*100)}%</strong></div>
+  <div class="stat"><small>Stopped by</small><strong>${r.stop}</strong></div></div>`;
+
+  const N=[];
+  const top=[...R].sort((p,q)=>q.total-p.total)[0];
+  if(r===auto&&R.length>1){
+    if(r.beat)N.push(['g',`Recommended because it fits ${r.total-r.beat.total} more per pallet than ${r.beat.name.toLowerCase()} (${Math.round((r.total/r.beat.total-1)*100)}% more), which is over the 10% needed to beat a steadier stack.`]);
+    else N.push(['g',`Recommended because it's the steadiest, most even stack (stability ${Math.round(r.stab*100)}%, even layers ${Math.round(r.even*100)}%), and nothing else fits 10% or more extra cartons.`]);
+    const top=[...R].sort((p,q)=>q.total-p.total)[0];
+    if(top!==r&&top.total>r.total)N.push(['',`${top.name} fits ${top.total-r.total} more (${top.total}), only ${Math.round((top.total/r.total-1)*100)}% extra, so it isn't worth the less stable stack. Tap it in the table if you still want it.`])}
+  if(r.layers===0)N.push(['w',r.stop==='Height'?'Not even one layer fits under the height limit.':'One layer is already over the weight limit.']);
+  if(r.flag&&r.layers>1)N.push(['w',`No criss-cross layout works for this carton ${r.name.toLowerCase()}, so the layers sit in straight columns. Wrap it well and add a layer sheet every few layers, or try another position.`]);
+  else if(r.br>=.25&&r.layers>1)N.push(['g',`Layers interlock: ${Math.round(r.br*100)}% of cartons in each second layer bridge a join below.`]);
+  if(mode==='I'&&r.maxN>r.n)N.push(['',`Criss-crossing costs ${r.maxN-r.n} carton${r.maxN-r.n===1?'':'s'} per layer. Switch to "Most cartons" to see ${r.maxN} per layer stacked in columns.`]);
+  if(r!==auto)N.push(['',`Recommended is ${auto.name.toLowerCase()}: ${auto.total} per pallet, ${Math.round(auto.stab*100)}% stability, ${Math.round(auto.even*100)}% even layers.`]);
+  if(edge){const gx=gaps(r.l1,P);if(gx)N.push(['',`Cartons are spread to the pallet edges with gaps of ${gx} between them. Fill larger gaps with void fill if the cartons are heavy.`])}
+  if(r.cov<.8)N.push(['w',`Cartons only cover ${Math.round(r.cov*100)}% of the pallet deck, so there are gaps. Fill with void fill or wrap tightly.`]);
+  if(r.k==='up'&&r.layers>1)N.push(['',`Standing cartons on end makes a taller, narrower base per carton. Check the carton can take the weight on that face.`]);
+  if(P.ck&&r.layers>1)N.push(['',`Each bottom-layer carton carries about ${fmt((r.layers-1)*P.ck)} kg from the cartons above.`]);
+  if(P.oq&&r.total){const pal=Math.ceil(P.oq/r.total),last=P.oq-(pal-1)*r.total;N.push(['',`${P.oq.toLocaleString('en-AU')} cartons needs ${pal} pallet${pal===1?'':'s'}${pal>1&&last<r.total?`: ${pal-1} full and one with ${last}`:''}.`])}
+  notes.innerHTML=N.map(([c,t])=>`<li class="${c==='w'?'w':c==='g'?'g':''}">${t}</li>`).join('');
+
+  $('tb').innerHTML=R.map(x=>`<tr data-k="${x.k}" class="${x===r?'sel':''}" tabindex="0"><td>${x.name}<br><small style="color:var(--mut)">${x.dims} (${x.lwh})</small>${x===auto?'<span class="tag">Recommended</span>':''}</td><td>${x.n}</td><td>${x.layers}</td><td><b>${x.total}</b></td><td>${fu(x.height)}</td><td>${P.ck?fmt(x.kg):'n/a'}</td><td>${Math.round(x.stab*100)}%${x.flag&&x.layers>1?' ⚠':''}</td><td>${Math.round(x.even*100)}%</td><td><b>${Math.round(x.score*100)}</b></td><td>${x.stop}</td></tr>`).join('');
+  $('tb').querySelectorAll('tr').forEach(t=>{const go=()=>{sel=t.dataset.k;calc()};t.onclick=go;t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
+  $('more').hidden=false;
+  drawPlan($('p1'),r.l1,P,false);drawPlan($('p2'),r.l2,P,true);
+  drawIso(r,P)}
+
+/* ---- drawings ---- */
+function drawPlan(svg,p,P,second){
+  const pad=40;svg.setAttribute('viewBox',`${-pad} ${-pad} ${P.L+2*pad} ${P.W+2*pad}`);
+  svg.innerHTML=`<rect x="0" y="0" width="${P.L}" height="${P.W}" fill="var(--blue)" rx="6"/>`+
+  p.map(r=>`<rect x="${r.x+3}" y="${r.y+3}" width="${r.w-6}" height="${r.d-6}" rx="4" fill="${r.o?'var(--j1)':'var(--k1)'}" stroke="${second&&r.stack?'var(--warn)':'var(--k3)'}" stroke-width="${second&&r.stack?10:3}" ${second&&r.stack?'stroke-dasharray="22 14"':''}/>`).join('')+
+  `<text x="${P.L/2}" y="${P.W+pad-8}" text-anchor="middle" font-size="30" fill="var(--mut)" font-family="Avenir Next, Segoe UI, system-ui, sans-serif">${fl(P.L)} × ${fl(P.W)} ${un()}</text>`;
+  svg.setAttribute('aria-label',`${second?'Even':'Odd'} layer plan, ${p.length} cartons`)}
+
+function order(v,h){
+  const e=.5,n=v.length,inD=new Array(n).fill(0),out=v.map(()=>[]);
+  const bh=(a,b)=>a.x+a.w<=b.x+e||a.y+a.d<=b.y+e||a.z+h<=b.z+e;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const f=bh(v[i],v[j]),g=bh(v[j],v[i]);if(f&&!g){out[i].push(j);inD[j]++}else if(g&&!f){out[j].push(i);inD[i]++}}
+  const q=[],res=[];for(let i=0;i<n;i++)if(!inD[i])q.push(i);
+  for(let k=0;k<q.length;k++){const i=q[k];res.push(v[i]);for(const j of out[i])if(!--inD[j])q.push(j)}
+  if(res.length<n)return[...v].sort((a,b)=>(a.z-b.z)||(a.x+a.y)-(b.x+b.y));
+  return res}
+function drawIso(r,P){const [vb,m]=isoSvg(r,P);const svg=$('iso');svg.setAttribute('viewBox',vb);svg.innerHTML=m}
+function isoSvg(r,P,cnt,topFix){
+  const L=P.L||1165,W=P.W||1165,PH=P.ph||150;
+  const pr=(x,y,z)=>[(x-y)*.866,(x+y)*.5-z];
+  const poly=(pts,f)=>`<polygon points="${pts.map(q=>pr(...q).map(n=>n.toFixed(1)).join(',')).join(' ')}" fill="${f}" stroke="rgba(0,0,0,.28)" stroke-width="2" stroke-linejoin="round"/>`;
+  const box=(x,y,z,w,d,h,c)=>poly([[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]],c[0])+poly([[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h]],c[1])+poly([[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h]],c[2]);
+  let s=box(0,0,-PH,L,W,PH,['var(--blue)','var(--blue2)','var(--blue3)']);
+  const fh=Math.min(PH*.55,100),fz=-PH+(PH-fh)/2;
+  for(const t of[.14,.58]){s+=poly([[L,W*t,fz],[L,W*(t+.28),fz],[L,W*(t+.28),fz+fh],[L,W*t,fz+fh]],'#071c3f');s+=poly([[L*t,W,fz],[L*(t+.28),W,fz],[L*(t+.28),W,fz+fh],[L*t,W,fz+fh]],'#071c3f')}
+  let top=0;
+  if(r&&r.layers>0){
+    const K=['var(--k1)','var(--k2)','var(--k3)'],J=['var(--j1)','var(--j2)','var(--j3)'];
+    const all=[];
+    const nL=cnt==null?r.layers:Math.ceil(cnt/r.n);
+    for(let i=0;i<nL;i++){
+      let p=i%2?r.l2:r.l1;const z=i*r.h,last=i===nL-1;
+      if(cnt!=null&&last&&cnt-i*r.n<r.n)p=[...p].sort((a,b)=>(a.y-b.y)||(a.x-b.x)).slice(0,cnt-i*r.n);
+      let mx=0,my=0;for(const c of p){mx=Math.max(mx,c.x+c.w);my=Math.max(my,c.y+c.d)}
+      const vis=last||p.length*nL<=1500?p:p.filter(c=>c.x+c.w>=mx-1||c.y+c.d>=my-1);
+      for(const c of vis)all.push({...c,z,odd:i%2})}
+    s+='<g>'+order(all,r.h).map(c=>box(c.x,c.y,c.z,c.w,c.d,r.h,c.odd?J:K)).join('')+'</g>'
+    top=nL*r.h}
+  if(topFix!=null)top=topFix;
+  const xs=[pr(0,W,0)[0],pr(L,0,0)[0]],y0=pr(0,0,top)[1],y1=pr(L,W,-PH)[1],m=40;
+  return[`${xs[0]-m} ${y0-m} ${xs[1]-xs[0]+2*m} ${y1-y0+2*m}`,s]}
+
+/* ---- order ---- */
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function lineCalc(l,P){
+  const Q={...P,ck:l.kg};
+  const os=orients([l.L,l.W,l.H]).filter(o=>!(l.off||{})[o.k]);
+  const R=os.map(o=>evaluate(o,Q)).filter(Boolean);
+  if(!R.some(x=>x.total>0))return{err:'Does not fit with these limits'};
+  const auto=rank(R,Q),r=R.find(x=>x.k===l.sel)||auto;
+  const full=Math.floor(l.qty/r.total),last=l.qty-full*r.total,lastL=last?Math.ceil(last/r.n):0;
+  return{r,pal:full+(last?1:0),full,last,fullH:r.height,fullKg:P.pk+r.total*(l.kg||0),lastH:P.ph+lastL*r.h,lastKg:P.pk+last*(l.kg||0),lastL}}
+function cur(){const L=vl('cl'),W=vl('cw'),H=vl('ch');if(!L||!W||!H)return null;return{name:$('cn').value.trim(),L,W,H,kg:v('ck')||0,qty:Math.round(v('oq')||0),off:{...off},sel}}
+function renderOrder(){
+  const P=readP(),box=$('ordx'),kgs=n=>n?fmt(n)+' kg':'n/a';
+  const use=lines.length?lines:(()=>{const c=cur();return c&&c.qty?[c]:[]})();
+  const palB=`${fl(P.L||0)} × ${fl(P.W||0)}`,palTxt=palB+' '+un();
+  if(!P.L||!P.W||(!P.mh&&!P.mk)||!use.length){
+    box.innerHTML=`<p class="empty">${lines.length?'Enter the pallet size and a height or weight limit to work out the order.':'Enter a carton size and how many cartons, then press Add carton size. Do the same for every other carton size in the order. Each size goes on its own pallets.'}</p>`;
+    $('ft').textContent='Nothing to copy yet.';return}
+  let tp=0,tc=0,tk=0,anyKg=false;const T=[],cards=[];
+  use.forEach((l,i)=>{const c=lineCalc(l,P),nm=l.name||('Carton '+(i+1)),sz=`${fl(l.L)} × ${fl(l.W)} × ${fl(l.H)} ${un()}`;
+    const hd=`<div class="ph"><div><b>${esc(nm)}</b><small>${sz}${l.kg?' · '+fmt(l.kg)+' kg each':''} · ${l.qty.toLocaleString('en-AU')} cartons</small></div>${lines.length?`<div>${act(i)}</div>`:''}</div>`;
+    if(c.err){T.push(`${nm} (${sz}), ${l.qty} cartons: ${c.err}.`);cards.push(`<article class="pc">${hd}<p style="color:var(--warn);margin:8px 0 0">${c.err}.</p></article>`);return}
+    tp+=c.pal;tc+=l.qty;if(l.kg){anyKg=true;tk+=c.full*c.fullKg+(c.last?c.lastKg:0)}
+    const pics=[];
+    if(c.full){const [vb,m]=isoSvg(c.r,P,null,c.r.layers*c.r.h);pics.push(`<figure><svg viewBox="${vb}" role="img" aria-label="Full pallet">${m}</svg><figcaption><b>${c.full} × full</b><br>${c.r.total} cartons · ${fu(c.fullH)}<br>${kgs(l.kg&&c.fullKg)}${c.full>1?' each':''}</figcaption></figure>`)}
+    if(c.last){const [vb,m]=isoSvg(c.r,P,c.last,c.r.layers*c.r.h);pics.push(`<figure><svg viewBox="${vb}" role="img" aria-label="Part pallet">${m}</svg><figcaption><b>1 × part pallet</b><br>${c.last} of ${c.r.total} cartons · ${fu(c.lastH)}<br>${kgs(l.kg&&c.lastKg)}</figcaption></figure>`)}
+    cards.push(`<article class="pc${i===editI?' sel':''}">${hd}<p class="hm">${howMany(c)}<span>Book ${c.pal} pallet${c.pal===1?'':'s'} · ${c.r.name.toLowerCase()}, ${c.r.n} per layer</span></p><div class="pics">${pics.join('')}</div>${c.last&&c.last<c.r.total*.25?`<p class="foot" style="color:var(--warn);margin:6px 0 0">Only ${c.last} carton${c.last===1?'':'s'} on the part pallet. Worth checking if they can go on another pallet instead.</p>`:''}</article>`);
+    T.push(`${nm} (${sz}${l.kg?', '+fmt(l.kg)+' kg each':''}), ${l.qty.toLocaleString('en-AU')} cartons: ${howMany(c).toLowerCase()}, book ${c.pal} pallet${c.pal===1?'':'s'}`);
+    if(c.full)T.push(`  ${c.full} × pallet ${palB} × ${fu(c.fullH)} (L × W × H), ${kgs(l.kg&&c.fullKg)}${c.full>1?' each':''} (${c.r.total} cartons${c.full>1?' each':''})`);
+    if(c.last)T.push(`  1 × pallet ${palB} × ${fu(c.lastH)} (L × W × H), ${kgs(l.kg&&c.lastKg)} (${c.last} cartons)`)});
+  box.innerHTML=`<div class="tot2"><span><b>${tp}</b> pallet${tp===1?'':'s'} to book</span><span><b>${tc.toLocaleString('en-AU')}</b> cartons</span>${anyKg?`<span><b>${fmt(tk)}</b> kg total</span>`:''}<span><b>${use.length}</b> carton size${use.length===1?'':'s'}</span></div>
+  <div class="pcs">${cards.join('')}</div>
+  ${lines.length?'':'<p class="foot">Showing the carton above. Press Add carton size to keep it and add the next size.</p>'}`;
+  box.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>edit(+b.dataset.e));
+  box.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{lines.splice(+b.dataset.x,1);if(editI!==null){editI=null;setAdd()}save();renderOrder()});
+  $('ft').textContent=[`Pallet freight: ${tp} pallet${tp===1?'':'s'}, ${tc.toLocaleString('en-AU')} cartons${anyKg?', '+fmt(tk)+' kg total':''}`,`Pallet base: ${palTxt}${$('ps').value==='au'?' (AU standard)':''}`,'',...T].join('\n')}
+function howMany(c){
+  const f=c.last/c.r.total,n=c.full;
+  if(!c.last)return`${n} full pallet${n===1?'':'s'}`;
+  if(f>.875)return`Nearly ${n+1} full pallet${n+1===1?'':'s'}`;
+  if(f<.125)return n?`${n} full pallet${n===1?'':'s'} plus a few cartons`:'Just a few cartons';
+  const q=Math.round(f*4);
+  if(!n)return['','About a quarter of a pallet','About half a pallet','About three quarters of a pallet'][q];
+  return`About ${n} and ${['','a quarter','a half','three quarter'][q]} pallets`}
+const act=i=>`<button type="button" class="lnk" data-e="${i}">Edit</button><button type="button" class="lnk" data-x="${i}" aria-label="Remove line">Remove</button>`;
+function setAdd(){$('add').textContent=editI===null?'Add carton size':'Update carton';$('cxl').hidden=editI===null}
+function edit(i){const l=lines[i];editI=i;
+  $('cn').value=l.name;$('cl').value=+(l.L/U).toFixed(4);$('cw').value=+(l.W/U).toFixed(4);$('ch').value=+(l.H/U).toFixed(4);$('ck').value=l.kg||'';$('oq').value=l.qty;
+  off={...(l.off||{})};sel=l.sel||null;setAdd();chips();calc();$('cn').scrollIntoView({behavior:'smooth',block:'center'})}
+$('add').onclick=()=>{const c=cur(),h=$('addh');
+  if(!c){h.textContent='Enter the carton length, width and height first.';return}
+  if(!c.qty){h.textContent='Enter how many cartons before adding.';$('oq').focus();return}
+  if(editI!==null){lines[editI]=c;h.textContent='Line updated.'}else{lines.push(c);h.textContent=`Added. ${lines.length} carton size${lines.length===1?'':'s'} in the order. Enter the next size, or see the pallets below.`}
+  editI=null;setAdd();['cn','cl','cw','ch','ck','oq'].forEach(k=>$(k).value='');off={};sel=null;chips();calc()};
+$('cxl').onclick=()=>{editI=null;setAdd();['cn','cl','cw','ch','ck','oq'].forEach(k=>$(k).value='');off={};sel=null;chips();calc()};
+$('clrO').onclick=()=>{lines=[];editI=null;setAdd();$('addh').textContent='Order cleared.';save();renderOrder()};
+$('copy').onclick=()=>{const t=$('ft').textContent,b=$('copy');
+  const done=m=>{b.textContent=m;setTimeout(()=>b.textContent='Copy for freight booking',2200)};
+  try{navigator.clipboard.writeText(t).then(()=>done('Copied'),()=>{selPre();done('Press Ctrl+C to copy')})}catch(e){selPre();done('Press Ctrl+C to copy')}};
+function selPre(){const r=document.createRange();r.selectNodeContents($('ft'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r)}
+
+/* ---- inputs ---- */
+function save(){try{localStorage.setItem('qisPallet',JSON.stringify({f:Object.fromEntries(IDS.map(i=>[i,$(i).value])),mode,off,U,edge,lines}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem('qisPallet')||'null');if(!d)return;for(const i of IDS)if(d.f[i]!=null)$(i).value=d.f[i];mode=d.mode||'I';off=d.off||{};U=d.U||1;edge=d.edge!==false;lines=Array.isArray(d.lines)?d.lines:[]}catch(e){}}
+function pallet(){const au=$('ps').value==='au';$('pl').disabled=$('pw').disabled=au;if(au){$('pl').value=1165/U;$('pw').value=1165/U}}
+function setMode(m){mode=m;$('mI').setAttribute('aria-pressed',m==='I');$('mM').setAttribute('aria-pressed',m==='M');calc()}
+
+$('f').addEventListener('input',e=>{if(e.target.id==='ps')pallet();if(['cl','cw','ch'].includes(e.target.id)){off={};chips()}sel=null;calc()});
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('mI').onclick=()=>setMode('I');$('mM').onclick=()=>setMode('M');
+$('ex').onclick=()=>{Object.entries({cl:400,cw:300,ch:250,ck:12,mh:1800,mk:1000}).forEach(([k,x])=>$(k).value=LEN.includes(k)?x/U:x);off={};sel=null;chips();calc()};
+$('clr').onclick=()=>{['cn','cl','cw','ch','ck','oq'].forEach(k=>$(k).value='');off={};sel=null;chips();calc()};
+function setU(nu,conv){
+  if(conv)for(const i of LEN){const n=parseFloat($(i).value);if(isFinite(n))$(i).value=+(n*U/nu).toFixed(4)}
+  U=nu;document.querySelectorAll('[data-u]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.u===U));
+  document.querySelectorAll('.un').forEach(e=>e.textContent=un());
+  for(const i of LEN)$(i).step=U===1?'1':'any'}
+document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{setU(+b.dataset.u,true);chips();calc()});
+$('edge').onchange=()=>{edge=$('edge').checked;calc()};
+load();setU(U,false);$('edge').checked=edge;pallet();setMode(mode);chips();calc();
+}
+</script>
+</body>
+</html>

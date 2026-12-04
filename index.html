@@ -481,6 +481,7 @@ input[type="range"]{accent-color:var(--accent)}
 <div class="tabs no-print">
   <button class="tab active" onclick="showTab('calculator',this)">Calculator</button>
   <button class="tab" onclick="showTab('landed',this)">Landed Cost Calculator</button>
+  <button class="tab" onclick="showTab('pallets',this)">Pallet Calculator</button>
   <button id="tab-button-quotes" class="tab" onclick="showTab('quotes',this)">Saved quotes</button>
 </div>
   </div>
@@ -910,6 +911,10 @@ input[type="range"]{accent-color:var(--accent)}
   </div>
   <!-- Print-only: item workings, laid out multi-column on page 2 (populated at print time). -->
   <div id="landed-workings-print" class="print-only" aria-hidden="true"></div>
+</div>
+
+<div id="tab-pallets" class="tab-content no-print">
+  <iframe id="pallet-frame" title="Pallet calculator" data-src="pallet-calculator.html" scrolling="no" style="width:100%;border:0;min-height:900px;display:block"></iframe>
 </div>
 
 <div id="tab-quotes" class="tab-content">
@@ -2051,12 +2056,26 @@ function syncExpiryToQuoteDate(){
 
 // ─── Tabs ─────────────────────────────────────────────────────────────────────
 
+// The embedded pallet calculator reports its content height so the iframe can
+// grow with it (no inner scrollbar).
+window.addEventListener('message',function(e){
+  if(e.data&&e.data.type==='pallet-height'&&e.data.h>0){
+    const fr=document.getElementById('pallet-frame');
+    if(fr)fr.style.height=(e.data.h+24)+'px';
+  }
+});
+
 function showTab(name,el){
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
   document.getElementById('tab-'+name).classList.add('active');
   el.classList.add('active');
-  document.querySelector('.container').classList.toggle('wide',name==='landed'||name==='quotes');
+  document.querySelector('.container').classList.toggle('wide',name==='landed'||name==='quotes'||name==='pallets');
+  if(name==='pallets'){
+    // Lazy-load the pallet calculator the first time the tab opens.
+    const fr=document.getElementById('pallet-frame');
+    if(fr&&!fr.getAttribute('src'))fr.src=fr.dataset.src;
+  }
   if(name==='quotes')loadQuotes();
 }
 

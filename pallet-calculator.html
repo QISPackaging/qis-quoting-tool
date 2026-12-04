@@ -99,6 +99,12 @@ tr.tot td{font-weight:600;border-bottom:0}
 .empty{color:var(--mut);font-size:17px;margin:8px 0 0}
 .foot{color:var(--mut);font-size:13px}
 @media(prefers-reduced-motion:no-preference){#iso g{transition:opacity .25s}}
+.sbt{position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:90vw}
+.sbt.show{opacity:1;transform:translate(-50%,0)}
+.sbt.err{background:var(--warn)}
+#savedP{margin-top:10px;max-width:560px}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 14px;margin-top:8px}
+.srow small{display:block;color:var(--mut);font-size:13px}
 </style>
 </head>
 <body>
@@ -175,7 +181,8 @@ tr.tot td{font-weight:600;border-bottom:0}
 <div class="band ordb"><div class="wrap">
 <h2>Pallets for this order</h2>
 <div id="ordx"></div>
-<div class="btns" style="margin-top:14px"><button type="button" class="btn pri" id="copy">Copy for freight booking</button><button type="button" class="btn" id="clrO">Clear order</button></div>
+<div class="btns" style="margin-top:14px"><button type="button" class="btn pri" id="copy">Copy for freight booking</button><button type="button" class="btn" id="saveO">Save order</button><button type="button" class="btn" id="loadO">Load</button><button type="button" class="btn" id="clrO">Clear order</button></div>
+<div id="savedP" hidden></div>
 <p class="foot">This is the text that gets copied:</p>
 <pre id="ft"></pre>
 </div></div>
@@ -471,6 +478,14 @@ function lineCalc(l,P){
   const full=Math.floor(l.qty/r.total),last=l.qty-full*r.total,lastL=last?Math.ceil(last/r.n):0;
   return{r,pal:full+(last?1:0),full,last,fullH:r.height,fullKg:P.pk+r.total*(l.kg||0),lastH:P.ph+lastL*r.h,lastKg:P.pk+last*(l.kg||0),lastL}}
 function cur(){const L=vl('cl'),W=vl('cw'),H=vl('ch');if(!L||!W||!H)return null;return{name:$('cn').value.trim(),L,W,H,kg:v('ck')||0,qty:Math.round(v('oq')||0),off:{...off},sel}}
+/* Full loaded dimensions for a pallet card: pallet footprint × overall height
+   (the engine's own pallet base and r.height, which already includes the deck).
+   If a layer somehow exceeded the deck, the real load footprint is shown instead. */
+function ovl(r,P,h){
+  let mx=0,my=0;for(const q of r.l1){mx=Math.max(mx,q.x+q.w);my=Math.max(my,q.y+q.d)}
+  const over=mx>P.L+.5||my>P.W+.5;
+  const L=over?Math.max(mx,P.L):P.L,W=over?Math.max(my,P.W):P.W;
+  return `${fl(L)} × ${fl(W)} × ${fl(h)} ${un()} overall${over?' (overhangs pallet)':''}`}
 function renderOrder(){
   const P=readP(),box=$('ordx'),kgs=n=>n?fmt(n)+' kg':'n/a';
   const use=lines.length?lines:(()=>{const c=cur();return c&&c.qty?[c]:[]})();
@@ -484,13 +499,13 @@ function renderOrder(){
     if(c.err){T.push(`${nm} (${sz}), ${l.qty} cartons: ${c.err}.`);cards.push(`<article class="pc">${hd}<p style="color:var(--warn);margin:8px 0 0">${c.err}.</p></article>`);return}
     tp+=c.pal;tc+=l.qty;if(l.kg){anyKg=true;tk+=c.full*c.fullKg+(c.last?c.lastKg:0)}
     const pics=[];
-    if(c.full){const [vb,m]=isoSvg(c.r,P,null,c.r.layers*c.r.h);pics.push(`<figure><svg viewBox="${vb}" role="img" aria-label="Full pallet">${m}</svg><figcaption><b>${c.full} × full</b><br>${c.r.total} cartons · ${fu(c.fullH)}<br>${kgs(l.kg&&c.fullKg)}${c.full>1?' each':''}</figcaption></figure>`)}
-    if(c.last){const [vb,m]=isoSvg(c.r,P,c.last,c.r.layers*c.r.h);pics.push(`<figure><svg viewBox="${vb}" role="img" aria-label="Part pallet">${m}</svg><figcaption><b>1 × part pallet</b><br>${c.last} of ${c.r.total} cartons · ${fu(c.lastH)}<br>${kgs(l.kg&&c.lastKg)}</figcaption></figure>`)}
+    if(c.full){const [vb,m]=isoSvg(c.r,P,null,c.r.layers*c.r.h);pics.push(`<figure><svg viewBox="${vb}" role="img" aria-label="Full pallet">${m}</svg><figcaption><b>${c.full} × full</b><br>${c.r.total} cartons · ${fu(c.fullH)}<br>${ovl(c.r,P,c.fullH)}<br>${kgs(l.kg&&c.fullKg)}${c.full>1?' each':''}</figcaption></figure>`)}
+    if(c.last){const [vb,m]=isoSvg(c.r,P,c.last,c.r.layers*c.r.h);pics.push(`<figure><svg viewBox="${vb}" role="img" aria-label="Part pallet">${m}</svg><figcaption><b>1 × part pallet</b><br>${c.last} of ${c.r.total} cartons · ${fu(c.lastH)}<br>${ovl(c.r,P,c.lastH)}<br>${kgs(l.kg&&c.lastKg)}</figcaption></figure>`)}
     cards.push(`<article class="pc${i===editI?' sel':''}">${hd}<p class="hm">${howMany(c)}<span>Book ${c.pal} pallet${c.pal===1?'':'s'} · ${c.r.name.toLowerCase()}, ${c.r.n} per layer</span></p><div class="pics">${pics.join('')}</div>${c.last&&c.last<c.r.total*.25?`<p class="foot" style="color:var(--warn);margin:6px 0 0">Only ${c.last} carton${c.last===1?'':'s'} on the part pallet. Worth checking if they can go on another pallet instead.</p>`:''}</article>`);
     T.push(`${nm} (${sz}${l.kg?', '+fmt(l.kg)+' kg each':''}), ${l.qty.toLocaleString('en-AU')} cartons: ${howMany(c).toLowerCase()}, book ${c.pal} pallet${c.pal===1?'':'s'}`);
     if(c.full)T.push(`  ${c.full} × pallet ${palB} × ${fu(c.fullH)} (L × W × H), ${kgs(l.kg&&c.fullKg)}${c.full>1?' each':''} (${c.r.total} cartons${c.full>1?' each':''})`);
     if(c.last)T.push(`  1 × pallet ${palB} × ${fu(c.lastH)} (L × W × H), ${kgs(l.kg&&c.lastKg)} (${c.last} cartons)`)});
-  box.innerHTML=`<div class="tot2"><span><b>${tp}</b> pallet${tp===1?'':'s'} to book</span><span><b>${tc.toLocaleString('en-AU')}</b> cartons</span>${anyKg?`<span><b>${fmt(tk)}</b> kg total</span>`:''}<span><b>${use.length}</b> carton size${use.length===1?'':'s'}</span></div>
+  box.innerHTML=`<div class="tot2"><span><b>${tp}</b> pallet${tp===1?'':'s'} to book</span><span><b>${tc.toLocaleString('en-AU')}</b> cartons</span>${anyKg?`<span><b>${fmt(tk)}</b> kg total</span>`:''}<span><b>${use.length}</b> carton size${use.length===1?'':'s'}</span><span id="palinfo">${$('ps').value==='au'?'Standard pallet':'Pallet'} ${palTxt}</span></div>
   <div class="pcs">${cards.join('')}</div>
   ${lines.length?'':'<p class="foot">Showing the carton above. Press Add carton size to keep it and add the next size.</p>'}`;
   box.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>edit(+b.dataset.e));
@@ -522,6 +537,64 @@ $('copy').onclick=()=>{const t=$('ft').textContent,b=$('copy');
 function selPre(){const r=document.createRange();r.selectNodeContents($('ft'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r)}
 
 /* ---- inputs ---- */
+/* ---- saved orders (Supabase, same project/anon key as the quoting tool) ---- */
+const SB_URL='https://xwijlhzmjurizyrgrwco.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh3aWpsaHptanVyaXp5cmdyd2NvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA0NDE5NTIsImV4cCI6MjA5NjAxNzk1Mn0.3KZ0DZ1w6TaqceAH9h65Af0xu8zYZ-jDBTyffITwXpU';
+const SB_H={'Content-Type':'application/json','apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY};
+const SB=SB_URL+'/rest/v1/pallet_calcs';
+function toast(msg,err){const t=$('sbt');t.textContent=msg;t.className='sbt show'+(err?' err':'');clearTimeout(toast._t);toast._t=setTimeout(()=>{t.className='sbt'},3500)}
+function snapshot(){return{f:Object.fromEntries(IDS.map(i=>[i,$(i).value])),mode,off,U,edge,lines,sel}}
+function applySnap(d){
+  for(const i of IDS)if(d.f&&d.f[i]!=null)$(i).value=d.f[i];
+  mode=d.mode==='M'?'M':'I';off=d.off||{};U=d.U||1;edge=d.edge!==false;
+  lines=Array.isArray(d.lines)?d.lines:[];sel=d.sel||null;editI=null;setAdd();
+  setU(U,false);$('edge').checked=edge;pallet();
+  $('mI').setAttribute('aria-pressed',mode==='I');$('mM').setAttribute('aria-pressed',mode==='M');
+  chips();calc()}
+$('saveO').onclick=async()=>{
+  const name=(prompt('Name for this order (e.g. "Vista Print Order")')||'').trim();
+  if(!name)return;
+  try{
+    const r=await fetch(SB+'?select=id&name=eq.'+encodeURIComponent(name),{headers:SB_H});
+    if(!r.ok)throw 0;
+    const ex=await r.json();
+    if(ex.length){
+      if(!confirm('"'+name+'" already exists. Overwrite it with the current order?'))return;
+      const u=await fetch(SB+'?id=eq.'+ex[0].id,{method:'PATCH',headers:SB_H,body:JSON.stringify({payload:snapshot(),updated_at:new Date().toISOString()})});
+      if(!u.ok)throw 0;
+      toast('Updated "'+name+'"')
+    }else{
+      const c=await fetch(SB,{method:'POST',headers:SB_H,body:JSON.stringify({name,payload:snapshot()})});
+      if(!c.ok)throw 0;
+      toast('Saved "'+name+'"')
+    }
+  }catch(e){toast('Could not save — server unreachable. The calculator keeps working; try again later.',true)}};
+$('loadO').onclick=async()=>{
+  const p=$('savedP');
+  if(!p.hidden){p.hidden=true;return}
+  p.hidden=false;p.innerHTML='<p class="empty">Loading saved orders…</p>';
+  try{
+    const r=await fetch(SB+'?select=id,name,created_at,updated_at&order=updated_at.desc.nullslast',{headers:SB_H});
+    if(!r.ok)throw 0;
+    const rows=await r.json();
+    if(!rows.length){p.innerHTML='<p class="empty">No saved orders yet.</p>';return}
+    p.innerHTML=rows.map(x=>`<div class="srow"><span><b>${esc(x.name)}</b><small>Saved ${new Date(x.updated_at||x.created_at).toLocaleDateString('en-AU')}</small></span><span><button type="button" class="lnk" data-open="${x.id}">Open</button><button type="button" class="lnk" data-del="${x.id}" data-nm="${esc(x.name)}">Delete</button></span></div>`).join('');
+    p.querySelectorAll('[data-open]').forEach(b=>b.onclick=async()=>{
+      try{
+        const r2=await fetch(SB+'?select=name,payload&id=eq.'+b.dataset.open,{headers:SB_H});
+        if(!r2.ok)throw 0;
+        const d=await r2.json();if(!d.length)throw 0;
+        applySnap(d[0].payload||{});p.hidden=true;toast('Loaded "'+d[0].name+'"')
+      }catch(e){toast('Could not load — server unreachable.',true)}});
+    p.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+      if(!confirm('Delete "'+b.dataset.nm+'"? This cannot be undone.'))return;
+      try{
+        const r2=await fetch(SB+'?id=eq.'+b.dataset.del,{method:'DELETE',headers:SB_H});
+        if(!r2.ok)throw 0;
+        b.closest('.srow').remove();toast('Deleted')
+      }catch(e){toast('Could not delete — server unreachable.',true)}})
+  }catch(e){p.innerHTML='<p class="empty">Could not load saved orders — server unreachable. The calculator itself keeps working.</p>'}};
+
 function save(){try{localStorage.setItem('qisPallet',JSON.stringify({f:Object.fromEntries(IDS.map(i=>[i,$(i).value])),mode,off,U,edge,lines}))}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem('qisPallet')||'null');if(!d)return;for(const i of IDS)if(d.f[i]!=null)$(i).value=d.f[i];mode=d.mode||'I';off=d.off||{};U=d.U||1;edge=d.edge!==false;lines=Array.isArray(d.lines)?d.lines:[]}catch(e){}}
 function pallet(){const au=$('ps').value==='au';$('pl').disabled=$('pw').disabled=au;if(au){$('pl').value=1165/U;$('pw').value=1165/U}}
@@ -542,5 +615,6 @@ $('edge').onchange=()=>{edge=$('edge').checked;calc()};
 load();setU(U,false);$('edge').checked=edge;pallet();setMode(mode);chips();calc();
 }
 </script>
+<div id="sbt" class="sbt" role="status" aria-live="polite"></div>
 </body>
 </html>

@@ -107,3 +107,98 @@ test('switching back to the Calculator tab still works after using the pallet ta
   await page.locator('button.tab', { hasText: 'Pallet Calculator' }).click();
   await expect(frame.locator('#f')).toBeVisible();
 });
+
+test('result cards show overall loaded dimensions and the summary bar shows the pallet footprint', async ({ page }) => {
+  const frame = await openPalletTab(page);
+  await frame.locator('#mh').fill('1800');
+  await frame.locator('#cl').fill('430');
+  await frame.locator('#cw').fill('380');
+  await frame.locator('#ch').fill('250');
+  await frame.locator('#ck').fill('8');
+  await frame.locator('#oq').fill('80');
+  await frame.locator('#add').click();
+
+  // Full pallet (Stood up, 3 × 430 layers on a 150 pallet = 1440 overall).
+  const card = frame.locator('#ordx .pc').first();
+  await expect(card).toContainText('1,165 × 1,165 × 1,440 mm overall');
+  await expect(card).not.toContainText('overhangs');
+  // Order summary bar names the pallet footprint once.
+  await expect(frame.locator('#palinfo')).toHaveText('Standard pallet 1,165 × 1,165 mm');
+});
+
+test('Save order prompts for a name and posts the full input state to Supabase', async ({ page }) => {
+  let posted = null;
+  await page.route('**/rest/v1/pallet_calcs*', route => {
+    const m = route.request().method();
+    if (m === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    if (m === 'POST') { posted = route.request().postDataJSON(); return route.fulfill({ status: 201, contentType: 'application/json', body: '[]' }); }
+    return route.fulfill({ status: 200, body: '[]' });
+  });
+  const frame = await openPalletTab(page);
+  await frame.locator('#mh').fill('1800');
+  await frame.locator('#cl').fill('430');
+  await frame.locator('#cw').fill('380');
+  await frame.locator('#ch').fill('250');
+  await frame.locator('#ck').fill('8');
+  await frame.locator('#oq').fill('80');
+  await frame.locator('#add').click();
+
+  page.once('dialog', d => d.accept('Vista Print Order'));
+  await frame.locator('#saveO').click();
+  await expect(frame.locator('#sbt')).toContainText('Saved "Vista Print Order"');
+  expect(posted.name).toBe('Vista Print Order');
+  expect(posted.payload.lines).toHaveLength(1);
+  expect(posted.payload.lines[0].qty).toBe(80);
+  expect(posted.payload.f.mh).toBe('1800');
+});
+
+test('Load lists saved orders newest first and opening one restores the inputs', async ({ page }) => {
+  const payload = {
+    f: { ps: 'au', pl: '1165', pw: '1165', ph: '150', pk: '30', cn: '', cl: '', cw: '', ch: '', ck: '', mh: '1800', mk: '', oq: '' },
+    mode: 'I', off: {}, U: 1, edge: true, sel: null,
+    lines: [{ name: 'Vista cartons', L: 430, W: 380, H: 250, kg: 8, qty: 80, off: {}, sel: null }],
+  };
+  await page.route('**/rest/v1/pallet_calcs*', route => {
+    const url = route.request().url();
+    if (url.includes('select=id,name')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+        { id: 'aaa', name: 'Vista Print Order', created_at: '2026-12-03T00:00:00Z', updated_at: '2026-12-04T00:00:00Z' },
+        { id: 'bbb', name: 'Older Order', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' },
+      ]) });
+    }
+    if (url.includes('select=name,payload')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ name: 'Vista Print Order', payload }]) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+  const frame = await openPalletTab(page);
+  await frame.locator('#loadO').click();
+  const rows = frame.locator('#savedP .srow');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('Vista Print Order');
+
+  await rows.first().locator('[data-open]').click();
+  await expect(frame.locator('#sbt')).toContainText('Loaded "Vista Print Order"');
+  await expect(frame.locator('#mh')).toHaveValue('1800');
+  await expect(frame.locator('#ordx .pc')).toHaveCount(1);
+  await expect(frame.locator('#ordx .pc')).toContainText('Vista cartons');
+  await expect(frame.locator('#ordx .tot2 b').first()).toHaveText('3');
+});
+
+test('Supabase being unreachable shows an error and the calculator keeps working', async ({ page }) => {
+  await page.route('**/rest/v1/pallet_calcs*', route => route.abort('failed'));
+  const frame = await openPalletTab(page);
+  await frame.locator('#mh').fill('1800');
+  await frame.locator('#cl').fill('430');
+  await frame.locator('#cw').fill('380');
+  await frame.locator('#ch').fill('250');
+
+  page.once('dialog', d => d.accept('Doomed Save'));
+  await frame.locator('#saveO').click();
+  await expect(frame.locator('#sbt')).toContainText('Could not save');
+
+  await frame.locator('#loadO').click();
+  await expect(frame.locator('#savedP')).toContainText('Could not load saved orders');
+  // Calculator still calculates.
+  await expect(frame.locator('#head .big b')).toHaveText('39');
+});
